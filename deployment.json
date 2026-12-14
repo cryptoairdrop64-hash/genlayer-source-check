@@ -1,0 +1,13 @@
+{
+  "network": "GenLayer Studionet",
+  "contract": "SourceCheck",
+  "contractAddress": "0xC856Cfbe54cB19dACA36F330b34443fED09bC18C",
+  "explorer": "https://explorer-studio.genlayer.com/address/0xC856Cfbe54cB19dACA36F330b34443fED09bC18C",
+  "deployTxHash": "0x423fc514fdfe726a3485dba119017bae493a7eef957ec3663e0f53b4d17339b7",
+  "deployer": "0x1ad0dd1eE5484eCC824c12666bBA8612736D097b",
+  "testClaim": "GenLayer Intelligent Contracts can access the web and use LLMs.",
+  "testSource": "https://docs.genlayer.com/",
+  "testTxHash": "0x68d89c70b5980c9ee5b884be25d3defb8d6e610bdad25fbcfa40103cbbb37a09",
+  "verdict": "NOT_CHECKED",
+  "totalChecks": "0"
+}
