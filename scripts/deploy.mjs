@@ -1,10 +1,12 @@
 import { readFileSync, writeFileSync } from 'fs';
 import { createAccount, createClient } from 'genlayer-js';
 import { studionet } from 'genlayer-js/chains';
-import { TransactionStatus } from 'genlayer-js/types';
+import { CalldataAddress, TransactionStatus } from 'genlayer-js/types';
 
 const log = (label, value) =>
   console.log(label, JSON.stringify(value, (k, v) => (typeof v === 'bigint' ? v.toString() : v), 2));
+const toCalldataAddress = (hex) =>
+  new CalldataAddress(new Uint8Array(Buffer.from(hex.slice(2), 'hex')));
 
 const account = createAccount();
 console.log('Deployer address:', account.address);
@@ -20,12 +22,22 @@ log('Fund response:', await fundRes.json());
 const client = createClient({ chain: studionet, account });
 const code = readFileSync(new URL('../contracts/source_check.py', import.meta.url), 'utf8');
 
-const deployHash = await client.deployContract({ code, args: [] });
+const deployEstimate = await client.estimateTransactionFees();
+log('Deploy fee estimate:', deployEstimate);
+const deployHash = await client.deployContract({
+  code,
+  args: [],
+  fees: {
+    distribution: deployEstimate.distribution,
+    messageAllocations: deployEstimate.messageAllocations ?? [],
+    feeValue: deployEstimate.feeValue,
+  },
+});
 console.log('Deploy tx hash:', deployHash);
 const deployReceipt = await client.waitForTransactionReceipt({
   hash: deployHash,
-  status: TransactionStatus.ACCEPTED,
-  retries: 100,
+  status: TransactionStatus.FINALIZED,
+  retries: 150,
 });
 log('Deploy receipt:', deployReceipt);
 const address =
@@ -37,24 +49,35 @@ if (!address) throw new Error('No contract address in deploy receipt');
 
 const claim = 'GenLayer Intelligent Contracts can access the web and use LLMs.';
 const source = 'https://docs.genlayer.com/';
+const writeEstimate = await client.estimateTransactionFeesForWrite({
+  address,
+  functionName: 'submit_check',
+  args: [claim, source],
+});
+log('Write fee estimate:', writeEstimate);
 const checkHash = await client.writeContract({
   address,
   functionName: 'submit_check',
   args: [claim, source],
   value: 0n,
+  fees: {
+    distribution: writeEstimate.distribution,
+    messageAllocations: writeEstimate.messageAllocations ?? [],
+    feeValue: writeEstimate.feeValue,
+  },
 });
 console.log('submit_check tx hash:', checkHash);
 const checkReceipt = await client.waitForTransactionReceipt({
   hash: checkHash,
-  status: TransactionStatus.ACCEPTED,
-  retries: 100,
+  status: TransactionStatus.FINALIZED,
+  retries: 150,
 });
 log('submit_check receipt:', checkReceipt);
 
 const verdict = await client.readContract({
   address,
   functionName: 'get_verdict',
-  args: [account.address],
+  args: [toCalldataAddress(account.address)],
 });
 console.log('VERDICT:', verdict);
 const total = await client.readContract({
@@ -71,6 +94,7 @@ writeFileSync(
       network: 'GenLayer Studionet',
       contract: 'SourceCheck',
       contractAddress: address,
+      explorer: `https://explorer-studio.genlayer.com/address/${address}`,
       deployTxHash: deployHash,
       deployer: account.address,
       testClaim: claim,
